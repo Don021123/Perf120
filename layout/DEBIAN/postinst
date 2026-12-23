@@ -1,0 +1,35 @@
+#!/bin/sh
+
+ROOT_PREFIX=""
+if [ -n "$DPKG_ROOT" ]; then
+    ROOT_PREFIX="$DPKG_ROOT"
+elif [ -d "/.jbroot" ]; then
+    ROOT_PREFIX="/.jbroot"
+elif [ -d "/var/jb" ]; then
+    ROOT_PREFIX="/var/jb"
+fi
+
+PREFS_DIR="$ROOT_PREFIX/var/mobile/Library/Preferences"
+mkdir -p "$PREFS_DIR" 2>/dev/null || true
+chown mobile:mobile "$PREFS_DIR" 2>/dev/null || true
+chmod 755 "$PREFS_DIR" 2>/dev/null || true
+
+killall -9 replayd 2>/dev/null || true
+killall Preferences 2>/dev/null || true
+
+if [ -n "$SILEO" ]; then
+    set -- $SILEO
+    FD="$1"
+    VER="$2"
+    case "$FD" in
+        ''|*[!0-9]*) FD="" ;;
+    esac
+    case "$VER" in
+        ''|*[!0-9]*) VER="" ;;
+    esac
+    if [ -n "$FD" ] && [ -n "$VER" ] && [ "$VER" -ge 1 ]; then
+        echo "finish:usreboot" >&"$FD" 2>/dev/null || true
+    fi
+fi
+
+exit 0
