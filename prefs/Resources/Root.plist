@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>items</key>
+    <array>
+        <!-- 分组 1：CPU 与温控 -->
+        <dict>
+            <key>cell</key>
+            <string>PSGroupCell</string>
+            <key>label</key>
+            <string>CPU 与温控调节</string>
+            <key>footerText</key>
+            <string>常温满血模式可屏蔽系统高温降频；中度/重度档位可限制功耗与发热。切换后立即生效，无需注销。</string>
+        </dict>
+        <dict>
+            <key>cell</key>
+            <string>PSSwitchCell</string>
+            <key>default</key>
+            <false/>
+            <key>defaults</key>
+            <string>com.custom.perf120</string>
+            <key>key</key>
+            <string>cpuEnabled</string>
+            <key>label</key>
+            <string>启用温控档位接管</string>
+        </dict>
+        <dict>
+            <key>cell</key>
+            <string>PSLinkListCell</string>
+            <key>detail</key>
+            <string>PSListItemsController</string>
+            <key>default</key>
+            <integer>1</integer>
+            <key>defaults</key>
+            <string>com.custom.perf120</string>
+            <key>key</key>
+            <string>thermalMode</string>
+            <key>label</key>
+            <string>温控与频率档位</string>
+            <key>validValues</key>
+            <array>
+                <integer>0</integer>
+                <integer>1</integer>
+                <integer>2</integer>
+                <integer>3</integer>
+                <integer>4</integer>
+            </array>
+            <key>validTitles</key>
+            <array>
+                <string>跟随系统 (原厂)</string>
+                <string>解除温控 (常温满血)</string>
+                <string>轻度限频 (Light)</string>
+                <string>中度限频 (Moderate)</string>
+                <string>重度锁频 (低电量省电档)</string>
+            </array>
+        </dict>
+
+        <!-- 分组 2：120Hz 刷新率 -->
+        <dict>
+            <key>cell</key>
+            <string>PSGroupCell</string>
+            <key>label</key>
+            <string>120Hz 刷新率</string>
+            <key>footerText</key>
+            <string>勾选应用后自动写入动态注入列表，重启对应 App 即可生效。</string>
+        </dict>
+        <dict>
+            <key>cell</key>
+            <string>PSSwitchCell</string>
+            <key>default</key>
+            <true/>
+            <key>defaults</key>
+            <string>com.custom.perf120</string>
+            <key>key</key>
+            <string>hzEnabled</string>
+            <key>label</key>
+            <string>启用 120Hz 解锁</string>
+        </dict>
+        <dict>
+            <key>cell</key>
+            <string>PSLinkListCell</string>
+            <key>detail</key>
+            <string>PSListItemsController</string>
+            <key>default</key>
+            <integer>80</integer>
+            <key>defaults</key>
+            <string>com.custom.perf120</string>
+            <key>key</key>
+            <string>minFPS</string>
+            <key>label</key>
+            <string>刷新率下限</string>
+            <key>validValues</key>
+            <array>
+                <integer>60</integer>
+                <integer>80</integer>
+                <integer>120</integer>
+            </array>
+            <key>validTitles</key>
+            <array>
+                <string>60Hz ~ 120Hz</string>
+                <string>80Hz ~ 120Hz (推荐)</string>
+                <string>全程锁定 120Hz</string>
+            </array>
+        </dict>
+        <dict>
+            <key>cell</key>
+            <string>PSSwitchCell</string>
+            <key>default</key>
+            <true/>
+            <key>defaults</key>
+            <string>com.custom.perf120</string>
+            <key>key</key>
+            <string>bypassLowPower</string>
+            <key>label</key>
+            <string>低电量模式保持高刷</string>
+        </dict>
+        <dict>
+            <key>cell</key>
+            <string>PSSwitchCell</string>
+            <key>default</key>
+            <true/>
+            <key>defaults</key>
+            <string>com.custom.perf120</string>
+            <key>key</key>
+            <string>bypassThermal</string>
+            <key>label</key>
+            <string>高温状态保持高刷</string>
+        </dict>
+        <dict>
+            <key>cell</key>
+            <string>PSLinkListCell</string>
+            <key>detail</key>
+            <string>ATLApplicationListMultiSelectionController</string>
+            <key>defaults</key>
+            <string>com.custom.perf120</string>
+            <key>key</key>
+            <string>enabledApps</string>
+            <key>label</key>
+            <string>启用高刷的应用</string>
+            <key>useSearchBar</key>
+            <true/>
+            <key>sections</key>
+            <array>
+                <dict>
+                    <key>sectionType</key>
+                    <string>Visible</string>
+                </dict>
+            </array>
+        </dict>
+
+        <!-- 分组 3：录屏与调试浮窗 -->
+        <dict>
+            <key>cell</key>
+            <string>PSGroupCell</string>
+            <key>label</key>
+            <string>录屏与原生帧率浮窗</string>
+            <key>footerText</key>
+            <string>修改录屏帧率后请点击下方“重启 replayd”使其生效。</string>
+        </dict>
+        <dict>
+            <key>cell</key>
+            <string>PSSwitchCell</string>
+            <key>default</key>
+            <true/>
+            <key>defaults</key>
+            <string>com.custom.perf120</string>
+            <key>key</key>
+            <string>replayd120</string>
+            <key>label</key>
+            <string>解锁高帧率录屏 (replayd)</string>
+        </dict>
+        <dict>
+            <key>cell</key>
+            <string>PSLinkListCell</string>
+            <key>detail</key>
+            <string>PSListItemsController</string>
+            <key>default</key>
+            <integer>120</integer>
+            <key>defaults</key>
+            <string>com.custom.perf120</string>
+            <key>key</key>
+            <string>replaydFPS</string>
+            <key>label</key>
+            <string>录屏目标帧率</string>
+            <key>validValues</key>
+            <array>
+                <integer>60</integer>
+                <integer>90</integer>
+                <integer>120</integer>
+            </array>
+            <key>validTitles</key>
+            <array>
+                <string>60 FPS</string>
+                <string>90 FPS</string>
+                <string>120 FPS</string>
+            </array>
+        </dict>
+        <dict>
+            <key>cell</key>
+            <string>PSSwitchCell</string>
+            <key>default</key>
+            <false/>
+            <key>defaults</key>
+            <string>com.custom.perf120</string>
+            <key>key</key>
+            <string>showCAHUD</string>
+            <key>label</key>
+            <string>系统原生刷新率浮窗</string>
+            <key>get</key>
+            <string>getCAHUDEnabled:</string>
+            <key>set</key>
+            <string>setCAHUDEnabled:specifier:</string>
+        </dict>
+
+        <!-- 分组 4：应用操作 -->
+        <dict>
+            <key>cell</key>
+            <string>PSGroupCell</string>
+        </dict>
+        <dict>
+            <key>cell</key>
+            <string>PSButtonCell</string>
+            <key>label</key>
+            <string>重启录屏服务 (replayd)</string>
+            <key>action</key>
+            <string>restartReplayd</string>
+        </dict>
+        <dict>
+            <key>cell</key>
+            <string>PSButtonCell</string>
+            <key>label</key>
+            <string>注销桌面 (Respring)</string>
+            <key>action</key>
+            <string>respringDevice</string>
+        </dict>
+    </array>
+    <key>title</key>
+    <string>Perf120</string>
+</dict>
+</plist>
