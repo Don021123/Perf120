@@ -6,7 +6,7 @@
 #import <mach/mach.h>
 #import <notify.h>
 
-extern char **environ;
+#import <crt_externs.h>
 
 typedef void (*CARenderServerSetDebugOptionFn)(mach_port_t port, int key, int value);
 typedef int  (*CARenderServerGetDebugOptionFn)(mach_port_t port, int key);
@@ -159,12 +159,7 @@ typedef void (*CARenderServerSetDebugValueFn)(mach_port_t port, int key, int val
 - (void)runBin:(const char *)relPath args:(char *const[])argv {
     pid_t pid = 0;
     const char *fullPath = jbroot(relPath);
-    posix_spawn(&pid, fullPath, NULL, NULL, argv, environ);
-}
-
-- (void)restartReplayd {
-    char *const argv[] = { "killall", "-9", "replayd", NULL };
-    [self runBin:"/usr/bin/killall" args:argv];
+    posix_spawn(&pid, fullPath, NULL, NULL, argv, *_NSGetEnviron());
 }
 
 - (void)restartReplayd {
@@ -182,5 +177,3 @@ typedef void (*CARenderServerSetDebugValueFn)(mach_port_t port, int key, int val
         [self runBin:"/usr/bin/killall" args:argv];
     }
 }
-
-@end
