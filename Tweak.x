@@ -180,27 +180,36 @@ static CAFrameRateRange hook_CAFrameRateRangeMake(float minimum, float maximum, 
 
 #pragma mark - Group 3: backboardd Accessibility Limit Bypass
 
-static BOOL (*orig_accessibilityFrameRateLimitEnabled)(id self, SEL _cmd);
-static BOOL hook_accessibilityFrameRateLimitEnabled(id self, SEL _cmd) {
-    if (gHZ.hzEnabled) return NO;
-    return orig_accessibilityFrameRateLimitEnabled(self, _cmd);
+static BOOL (*orig_CAWSD_axLimit)(id self, SEL _cmd);
+static BOOL hook_CAWSD_axLimit(id self, SEL _cmd) {
+    return gHZ.hzEnabled ? NO : orig_CAWSD_axLimit(self, _cmd);
+}
+
+static BOOL (*orig_CADisplay_axLimit)(id self, SEL _cmd);
+static BOOL hook_CADisplay_axLimit(id self, SEL _cmd) {
+    return gHZ.hzEnabled ? NO : orig_CADisplay_axLimit(self, _cmd);
+}
+
+static BOOL (*orig_AXSettings_axLimit)(id self, SEL _cmd);
+static BOOL hook_AXSettings_axLimit(id self, SEL _cmd) {
+    return gHZ.hzEnabled ? NO : orig_AXSettings_axLimit(self, _cmd);
 }
 
 static void P120HookBackboarddExtras(void) {
-    NSArray<NSString *> *candidates = @[
-        @"CAWindowServerDisplay",
-        @"CADisplay",
-        @"AXSettings"
-    ];
     SEL sel = @selector(accessibilityFrameRateLimitEnabled);
-    for (NSString *clsName in candidates) {
-        Class cls = NSClassFromString(clsName);
-        if (cls && class_getInstanceMethod(cls, sel)) {
-            MSHookMessageEx(cls, sel,
-                            (IMP)hook_accessibilityFrameRateLimitEnabled,
-                            (IMP *)&orig_accessibilityFrameRateLimitEnabled);
-        }
+    Class c1 = NSClassFromString(@"CAWindowServerDisplay");
+    if (c1 && class_getInstanceMethod(c1, sel)) {
+        MSHookMessageEx(c1, sel, (IMP)hook_CAWSD_axLimit, (IMP *)&orig_CAWSD_axLimit);
     }
+    Class c2 = NSClassFromString(@"CADisplay");
+    if (c2 && class_getInstanceMethod(c2, sel)) {
+        MSHookMessageEx(c2, sel, (IMP)hook_CADisplay_axLimit, (IMP *)&orig_CADisplay_axLimit);
+    }
+    Class c3 = NSClassFromString(@"AXSettings");
+    if (c3 && class_getInstanceMethod(c3, sel)) {
+        MSHookMessageEx(c3, sel, (IMP)hook_AXSettings_axLimit, (IMP *)&orig_AXSettings_axLimit);
+    }
+}
 }
 
 #pragma mark - Group 4: replayd (High-FPS Screen Recording)
