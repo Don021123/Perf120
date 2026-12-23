@@ -1,0 +1,43 @@
+#!/bin/bash
+set -e
+
+jbrootPath=""
+for jb in "/.jbroot" "/var/jb"; do
+    if [ -d "$jb" ]; then
+        jbrootPath="$jb"
+        break
+    fi
+done
+
+if [ -z "$jbrootPath" ]; then
+    exit 0
+fi
+
+CFG_DIR="${jbrootPath}/var/mobile/Perf120"
+USER_PLIST="${CFG_DIR}/0Perf120.plist"
+DYLIB_PLIST="${jbrootPath}/Library/MobileSubstrate/DynamicLibraries/0Perf120.plist"
+
+mkdir -p "$CFG_DIR"
+chown mobile:mobile "$CFG_DIR"
+chmod 755 "$CFG_DIR"
+
+# 首次安装时迁移默认 Filter；升级时若用户配置已存在则保留已选 App
+if [ ! -f "$USER_PLIST" ]; then
+    if [ -f "$DYLIB_PLIST" ] && [ ! -L "$DYLIB_PLIST" ]; then
+        mv "$DYLIB_PLIST" "$USER_PLIST"
+    fi
+else
+    if [ -f "$DYLIB_PLIST" ] && [ ! -L "$DYLIB_PLIST" ]; then
+        rm -f "$DYLIB_PLIST"
+    fi
+fi
+
+if [ -f "$USER_PLIST" ]; then
+    chown mobile:mobile "$USER_PLIST"
+    chmod 644 "$USER_PLIST"
+    ln -sf "$USER_PLIST" "$DYLIB_PLIST"
+fi
+
+"${jbrootPath}/usr/bin/killall" -9 replayd 2>/dev/null || true
+"${jbrootPath}/usr/bin/killall" thermalmonitord 2>/dev/null || true
+exit 0
