@@ -1,9 +1,17 @@
-export THEOS_PACKAGE_SCHEME = roothide
-export ARCHS = arm64 arm64e
-export TARGET := iphone:clang:latest:15.0
+TARGET := iphone:clang:latest:15.0
+ARCHS = arm64e
+INSTALL_TARGET_PROCESSES = Preferences SpringBoard
 
 include $(THEOS)/makefiles/common.mk
 
-SUBPROJECTS += ThermoHzThermal ThermoHzDisplay ThermoHzPrefs
+TWEAK_NAME = 0Perf120
 
+0Perf120_FILES = Tweak.x
+0Perf120_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
+0Perf120_FRAMEWORKS = Foundation CoreFoundation UIKit CoreGraphics QuartzCore AVFoundation CoreMedia
+0Perf120_LIBRARIES = roothide
+
+include $(THEOS_MAKE_PATH)/tweak.mk
+
+SUBPROJECTS += prefs
 include $(THEOS_MAKE_PATH)/aggregate.mk
