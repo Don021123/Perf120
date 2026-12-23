@@ -107,6 +107,8 @@ static void P120ApplyThermalMode(void) {
 
 %end
 
+%end
+
 #pragma mark - Group 2: 120Hz Unlock (Apps / SpringBoard / backboardd)
 
 static inline CAFrameRateRange P120UpgradeRange(CAFrameRateRange range) {
@@ -299,15 +301,15 @@ static void P120HookBackboarddExtras(void) {
             return;
         }
 
-        // 4. backboardd 与第三方已勾选 App：120Hz 解锁
+       // 4. backboardd 与第三方已勾选 App：120Hz 解锁
+        if ([bundleID isEqualToString:@"com.apple.Preferences"]) return;
+
         P120RefreshHZFromNotify();
         int hzCb = 0;
         notify_register_dispatch(kP120NotifyHZ, &hzCb, dispatch_get_main_queue(), ^(int token) {
             P120RefreshHZFromNotify();
         });
 
-        BOOL isPrefs = [bundleID isEqualToString:@"com.apple.Preferences"];
-        if (isPrefs) return;
         gAllowPowerSpoof = YES;
 
         if (strcmp(procName, "backboardd") == 0) {
