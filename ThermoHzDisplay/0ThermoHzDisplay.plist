@@ -1,7 +1,0 @@
-{
-	Filter = {
-		Mode = "Any";
-		Executables = ( "SpringBoard", "backboardd", "replayd" );
-		Bundles = ( "com.apple.UIKit" );
-	};
-}
