@@ -167,13 +167,18 @@ typedef void (*CARenderServerSetDebugValueFn)(mach_port_t port, int key, int val
     [self runBin:"/usr/bin/killall" args:argv];
 }
 
+- (void)restartReplayd {
+    char *const argv[] = { (char *)"killall", (char *)"-9", (char *)"replayd", NULL };
+    [self runBin:"/usr/bin/killall" args:argv];
+}
+
 - (void)respringDevice {
     NSString *sbreload = jbroot(@"/usr/bin/sbreload");
     if ([[NSFileManager defaultManager] isExecutableFileAtPath:sbreload]) {
-        char *const argv[] = { "sbreload", NULL };
+        char *const argv[] = { (char *)"sbreload", NULL };
         [self runBin:"/usr/bin/sbreload" args:argv];
     } else {
-        char *const argv[] = { "killall", "-9", "SpringBoard", NULL };
+        char *const argv[] = { (char *)"killall", (char *)"-9", (char *)"SpringBoard", NULL };
         [self runBin:"/usr/bin/killall" args:argv];
     }
 }
