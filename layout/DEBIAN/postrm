@@ -1,7 +1,0 @@
-#!/bin/sh
-if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
-    killall -9 replayd 2>/dev/null || true
-    killall thermalmonitord 2>/dev/null || true
-    killall Preferences 2>/dev/null || true
-fi
-exit 0
