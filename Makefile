@@ -6,7 +6,7 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = 0Perf120
 
-0Perf120_FILES = Tweak.x
+0Perf120_FILES = Tweak.xm
 0Perf120_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 0Perf120_FRAMEWORKS = Foundation CoreFoundation UIKit CoreGraphics QuartzCore AVFoundation CoreMedia
 0Perf120_LIBRARIES = roothide
