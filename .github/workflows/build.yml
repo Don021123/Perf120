@@ -1,0 +1,59 @@
+name: Build Perf120 (RootHide)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check repository layout
+        run: |
+          ls -la
+          ls -la prefs || true
+          ls -la layout/DEBIAN || true
+
+      - name: Install build tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: |
+          brew install ldid dpkg make
+
+      - name: Setup RootHide Theos & iOS SDK
+        run: |
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "THEOS=${{ github.workspace }}/theos" >> "$GITHUB_ENV"
+          git clone --depth=1 --recurse-submodules https://github.com/roothide/theos.git "${{ github.workspace }}/theos"
+          git clone --depth=1 https://github.com/theos/sdks.git /tmp/theos-sdks
+          mkdir -p "${{ github.workspace }}/theos/sdks"
+          if [ -d "/tmp/theos-sdks/iPhoneOS16.5.sdk" ]; then
+            cp -R /tmp/theos-sdks/iPhoneOS16.5.sdk "${{ github.workspace }}/theos/sdks/"
+          else
+            cp -R /tmp/theos-sdks/iPhoneOS16.*.sdk "${{ github.workspace }}/theos/sdks/" 2>/dev/null || cp -R /tmp/theos-sdks/iPhoneOS*.sdk "${{ github.workspace }}/theos/sdks/"
+          fi
+          rm -rf /tmp/theos-sdks
+
+      - name: Fix DEBIAN script permissions
+        run: |
+          chmod 755 layout/DEBIAN/postinst layout/DEBIAN/postrm
+
+      - name: Build RootHide .deb package
+        run: |
+          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Perf120-roothide-deb
+          path: packages/*.deb
+          if-no-files-found: error
