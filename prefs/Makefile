@@ -5,7 +5,7 @@ include $(THEOS)/makefiles/common.mk
 
 BUNDLE_NAME = Perf120Prefs
 
-Perf120Prefs_FILES = P120RootListController.m
+Perf120Prefs_FILES = P120RootListController.mm
 Perf120Prefs_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore
 Perf120Prefs_PRIVATE_FRAMEWORKS = Preferences
 Perf120Prefs_LIBRARIES = roothide
