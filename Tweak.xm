@@ -246,6 +246,8 @@ static void P120HookBackboarddExtras(void) {
 
 #pragma mark - Constructor
 
+#pragma mark - Constructor
+
 %ctor {
     @autoreleasepool {
         char *argv0 = **_NSGetArgv();
@@ -266,7 +268,26 @@ static void P120HookBackboarddExtras(void) {
             return;
         }
 
-        // 2. SpringBoard：作为配置广播中心 + 桌面 120Hz（不伪装低电量状态栏）
+        // 2. replayd：仅启用高帧率录屏
+        if (strcmp(procName, "replayd") == 0) {
+            P120RefreshHZFromNotify();
+            NSDictionary *disk = [NSDictionary dictionaryWithContentsOfFile:jbroot(kP120PrefsRelPath)];
+            if (disk) P120ParseDict(disk, NULL, &gHZ);
+
+            int hzCb = 0;
+            notify_register_dispatch(kP120NotifyHZ, &hzCb, dispatch_get_main_queue(), ^(int token) {
+                P120RefreshHZFromNotify();
+            });
+            %init(replayd);
+            return;
+        }
+
+        // 3. 系统设置进程不挂帧率 Hook
+        if ([bundleID isEqualToString:@"com.apple.Preferences"]) {
+            return;
+        }
+
+        // 4. SpringBoard / backboardd / 已勾选第三方 App：统一进入 120Hz 解锁
         if (strcmp(procName, "SpringBoard") == 0 || [bundleID isEqualToString:@"com.apple.springboard"]) {
             P120PublishPrefsFromDisk();
 
@@ -280,42 +301,20 @@ static void P120HookBackboarddExtras(void) {
             });
 
             gAllowPowerSpoof = NO;
-            void *sym = dlsym(RTLD_DEFAULT, "CAFrameRateRangeMake");
-            if (sym) MSHookFunction(sym, (void *)hook_CAFrameRateRangeMake, (void **)&orig_CAFrameRateRangeMake);
-            %init(FrameRateUnlock);
-            return;
-        }
-
-        // 3. replayd：高帧率录屏
-        if (strcmp(procName, "replayd") == 0) {
+        } else {
             P120RefreshHZFromNotify();
-            // 回退读取磁盘配置（防止早于 SpringBoard 启动）
-            NSDictionary *disk = [NSDictionary dictionaryWithContentsOfFile:jbroot(kP120PrefsRelPath)];
-            if (disk) P120ParseDict(disk, NULL, &gHZ);
-
             int hzCb = 0;
             notify_register_dispatch(kP120NotifyHZ, &hzCb, dispatch_get_main_queue(), ^(int token) {
                 P120RefreshHZFromNotify();
             });
-            %init(replayd);
-            return;
-        }
 
-       // 4. backboardd 与第三方已勾选 App：120Hz 解锁
-        if ([bundleID isEqualToString:@"com.apple.Preferences"]) return;
+            gAllowPowerSpoof = YES;
 
-        P120RefreshHZFromNotify();
-        int hzCb = 0;
-        notify_register_dispatch(kP120NotifyHZ, &hzCb, dispatch_get_main_queue(), ^(int token) {
-            P120RefreshHZFromNotify();
-        });
-
-        gAllowPowerSpoof = YES;
-
-        if (strcmp(procName, "backboardd") == 0) {
-            NSDictionary *disk = [NSDictionary dictionaryWithContentsOfFile:jbroot(kP120PrefsRelPath)];
-            if (disk) P120ParseDict(disk, NULL, &gHZ);
-            P120HookBackboarddExtras();
+            if (strcmp(procName, "backboardd") == 0) {
+                NSDictionary *disk = [NSDictionary dictionaryWithContentsOfFile:jbroot(kP120PrefsRelPath)];
+                if (disk) P120ParseDict(disk, NULL, &gHZ);
+                P120HookBackboarddExtras();
+            }
         }
 
         void *sym = dlsym(RTLD_DEFAULT, "CAFrameRateRangeMake");
