@@ -1,0 +1,17 @@
+#!/bin/bash
+jbrootPath=""
+for jb in "/.jbroot" "/var/jb"; do
+    if [ -d "$jb" ]; then
+        jbrootPath="$jb"
+        break
+    fi
+done
+
+if [ -n "$jbrootPath" ]; then
+    if [ "$1" = "remove" ]; then
+        rm -f "${jbrootPath}/Library/MobileSubstrate/DynamicLibraries/0Perf120.plist"
+    fi
+    "${jbrootPath}/usr/bin/killall" -9 replayd 2>/dev/null || true
+    "${jbrootPath}/usr/bin/killall" thermalmonitord 2>/dev/null || true
+fi
+exit 0
