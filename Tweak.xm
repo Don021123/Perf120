@@ -10,7 +10,13 @@
 #import <string.h>
 #import "SharedConfig.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
 extern char ***_NSGetArgv(void);
+#ifdef __cplusplus
+}
+#endif
 
 @interface CommonProduct : NSObject
 - (void)putDeviceInThermalSimulationMode:(NSString *)simulationMode;
@@ -99,29 +105,19 @@ static void P120ApplyThermalMode(void) {
     %orig;
 }
 
-- (void)dealloc {
-    if (gCurrentProduct == self) {
-        gCurrentProduct = nil;
-    }
-    %orig;
-}
-
-%end
-
 %end
 
 #pragma mark - Group 2: 120Hz Unlock (Apps / SpringBoard / backboardd)
 
 static inline CAFrameRateRange P120UpgradeRange(CAFrameRateRange range) {
     if (!gHZ.hzEnabled) return range;
-    // 保留极低帧率定时器（例如 1~30Hz 省电/视频播放），升级 60Hz+ 交互刷新率
     if (range.maximum == 0.0f || range.maximum >= 55.0f) {
         float minVal = (float)gHZ.minFPS;
         float maxVal = (float)gHZ.maxFPS;
         if (minVal > maxVal) minVal = maxVal;
-        range.minimum   = MAX(range.minimum, minVal);
         range.maximum   = MAX(range.maximum, maxVal);
-        range.preferred = maxVal;
+        range.minimum   = MIN(MAX(range.minimum, minVal), range.maximum);
+        range.preferred = MIN(MAX(maxVal, range.minimum), range.maximum);
     }
     return range;
 }
@@ -209,7 +205,6 @@ static void P120HookBackboarddExtras(void) {
     if (c3 && class_getInstanceMethod(c3, sel)) {
         MSHookMessageEx(c3, sel, (IMP)hook_AXSettings_axLimit, (IMP *)&orig_AXSettings_axLimit);
     }
-}
 }
 
 #pragma mark - Group 4: replayd (High-FPS Screen Recording)
@@ -312,7 +307,8 @@ static void P120HookBackboarddExtras(void) {
         });
 
         BOOL isPrefs = [bundleID isEqualToString:@"com.apple.Preferences"];
-        gAllowPowerSpoof = !isPrefs;
+        if (isPrefs) return;
+        gAllowPowerSpoof = YES;
 
         if (strcmp(procName, "backboardd") == 0) {
             NSDictionary *disk = [NSDictionary dictionaryWithContentsOfFile:jbroot(kP120PrefsRelPath)];
