@@ -1,0 +1,10 @@
+Package: com.custom.thermohz
+Name: ThermoHz
+Version: 1.0.0
+Architecture: iphoneos-arm64e
+Description: Unified ProMotion 120Hz unlocker + CPU thermal/frequency mode controller with standalone app for RootHide
+Maintainer: custom
+Author: custom
+Section: Utilities
+Depends: firmware (>= 15.0)
+Conflicts: cn.zqbb.fix120hz, cn.zqbb.holdcpu, com.be-huge.insulation

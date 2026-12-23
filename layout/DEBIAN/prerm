@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    ROOT_PREFIX=""
+    if [ -n "$DPKG_ROOT" ]; then
+        ROOT_PREFIX="$DPKG_ROOT"
+    elif [ -d "/.jbroot" ]; then
+        ROOT_PREFIX="/.jbroot"
+    elif [ -d "/var/jb" ]; then
+        ROOT_PREFIX="/var/jb"
+    fi
+    APP_PATH="$ROOT_PREFIX/Applications/ThermoHzApp.app"
+    if command -v uicache >/dev/null 2>&1; then
+        uicache -u "$APP_PATH" 2>/dev/null || true
+    fi
+fi
+
+exit 0

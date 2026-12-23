@@ -1,0 +1,33 @@
+#!/bin/sh
+set -e
+
+ROOT_PREFIX=""
+if [ -n "$DPKG_ROOT" ]; then
+    ROOT_PREFIX="$DPKG_ROOT"
+elif [ -d "/.jbroot" ]; then
+    ROOT_PREFIX="/.jbroot"
+elif [ -d "/var/jb" ]; then
+    ROOT_PREFIX="/var/jb"
+fi
+
+PREFS_DIR="$ROOT_PREFIX/var/mobile/Library/Preferences"
+mkdir -p "$PREFS_DIR" 2>/dev/null || true
+chown mobile:mobile "$PREFS_DIR" 2>/dev/null || true
+chmod 755 "$PREFS_DIR" 2>/dev/null || true
+
+APP_PATH="$ROOT_PREFIX/Applications/ThermoHzApp.app"
+if command -v uicache >/dev/null 2>&1; then
+    uicache -p "$APP_PATH" 2>/dev/null || uicache -a 2>/dev/null || true
+fi
+
+killall -9 replayd 2>/dev/null || true
+
+if [ -n "$SILEO" ]; then
+    FD=$(echo "$SILEO" | awk '{print $1}')
+    VER=$(echo "$SILEO" | awk '{print $2}')
+    if [ -n "$FD" ] && [ -n "$VER" ] && [ "$VER" -ge 1 ] 2>/dev/null; then
+        echo "finish:usreboot" >&"$FD" 2>/dev/null || true
+    fi
+fi
+
+exit 0
