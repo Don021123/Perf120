@@ -1,5 +1,4 @@
 #!/bin/sh
-set -e
 
 ROOT_PREFIX=""
 if [ -n "$DPKG_ROOT" ]; then
@@ -15,17 +14,20 @@ mkdir -p "$PREFS_DIR" 2>/dev/null || true
 chown mobile:mobile "$PREFS_DIR" 2>/dev/null || true
 chmod 755 "$PREFS_DIR" 2>/dev/null || true
 
-APP_PATH="$ROOT_PREFIX/Applications/ThermoHzApp.app"
-if command -v uicache >/dev/null 2>&1; then
-    uicache -p "$APP_PATH" 2>/dev/null || uicache -a 2>/dev/null || true
-fi
-
 killall -9 replayd 2>/dev/null || true
+killall Preferences 2>/dev/null || true
 
 if [ -n "$SILEO" ]; then
-    FD=$(echo "$SILEO" | awk '{print $1}')
-    VER=$(echo "$SILEO" | awk '{print $2}')
-    if [ -n "$FD" ] && [ -n "$VER" ] && [ "$VER" -ge 1 ] 2>/dev/null; then
+    set -- $SILEO
+    FD="$1"
+    VER="$2"
+    case "$FD" in
+        ''|*[!0-9]*) FD="" ;;
+    esac
+    case "$VER" in
+        ''|*[!0-9]*) VER="" ;;
+    esac
+    if [ -n "$FD" ] && [ -n "$VER" ] && [ "$VER" -ge 1 ]; then
         echo "finish:usreboot" >&"$FD" 2>/dev/null || true
     fi
 fi

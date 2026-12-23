@@ -4,6 +4,6 @@ export TARGET := iphone:clang:latest:15.0
 
 include $(THEOS)/makefiles/common.mk
 
-SUBPROJECTS += ThermoHzThermal ThermoHzDisplay ThermoHzApp
+SUBPROJECTS += ThermoHzThermal ThermoHzDisplay ThermoHzPrefs
 
 include $(THEOS_MAKE_PATH)/aggregate.mk

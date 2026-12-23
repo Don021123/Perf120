@@ -3,6 +3,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #import <os/lock.h>
+#import <math.h>
 #import <substrate.h>
 #import <roothide.h>
 
@@ -12,7 +13,6 @@ static CFStringRef const kNotifyApplyDisplay = CFSTR("com.custom.thermohz.applyD
 static os_unfair_lock gHzLock = OS_UNFAIR_LOCK_INIT;
 static BOOL gHzActive = NO;
 static float gTargetHz = 120.0f;
-static float gMinBoostHz = 80.0f;
 static BOOL gLockMin80 = NO;
 static BOOL gBypassLPM = YES;
 static BOOL gBypassThermalState = YES;
@@ -28,8 +28,8 @@ static void reloadDisplayConfig(void) {
     NSString *procName = [NSProcessInfo processInfo].processName ?: @"";
     NSString *bundleID = [NSBundle mainBundle].bundleIdentifier ?: @"";
 
-    // 不干预管理 App 自身，确保首页能读取到系统真实温控与状态
-    if ([bundleID isEqualToString:@"com.custom.thermohz.app"]) {
+    // 不干预系统「设置」，保证设置面板自身绝对稳定且能读取真实温控状态
+    if ([bundleID isEqualToString:@"com.apple.Preferences"]) {
         os_unfair_lock_lock(&gHzLock);
         gHzActive = NO;
         os_unfair_lock_unlock(&gHzLock);
@@ -45,7 +45,7 @@ static void reloadDisplayConfig(void) {
         return;
     }
 
-    NSInteger scope = cfg[@"hzScope"] ? [cfg[@"hzScope"] integerValue] : 1; // 0 = 仅白名单 + SpringBoard/backboardd, 1 = 全局
+    NSInteger scope = cfg[@"hzScope"] ? [cfg[@"hzScope"] integerValue] : 1; // 0 = 仅白名单 + 系统界面, 1 = 全局
     BOOL activeForThisProcess = NO;
 
     if (isSystemDisplayDaemon(procName)) {
@@ -56,7 +56,6 @@ static void reloadDisplayConfig(void) {
         }
     } else if (bundleID.length > 0) {
         if (scope == 1) {
-            // 全局模式：默认对所有非黑名单 App 生效（跳过关键后台系统进程）
             activeForThisProcess = YES;
         } else {
             NSDictionary *apps = [cfg[@"hzApps"] isKindOfClass:[NSDictionary class]] ? cfg[@"hzApps"] : nil;
@@ -65,7 +64,9 @@ static void reloadDisplayConfig(void) {
     }
 
     float target = cfg[@"hzTarget"] ? [cfg[@"hzTarget"] floatValue] : 120.0f;
-    if (target < 60.0f || target > 120.0f) target = 120.0f;
+    if (!isfinite(target) || target < 60.0f || target > 120.0f) {
+        target = 120.0f;
+    }
 
     BOOL lockMin = [cfg[@"hzLockMin80"] boolValue];
     BOOL bypassLPM = cfg[@"hzBypassLPM"] ? [cfg[@"hzBypassLPM"] boolValue] : YES;
@@ -75,7 +76,6 @@ static void reloadDisplayConfig(void) {
     os_unfair_lock_lock(&gHzLock);
     gHzActive = activeForThisProcess;
     gTargetHz = target;
-    gMinBoostHz = (target >= 90.0f) ? 80.0f : 60.0f;
     gLockMin80 = lockMin;
     gBypassLPM = bypassLPM;
     gBypassThermalState = bypassThermal;
@@ -93,40 +93,54 @@ static void onDisplayConfigChanged(CFNotificationCenterRef center,
     }
 }
 
+// 严格遵守 QuartzCore CAFrameRateRange 校验不变量：
+// 1. 若非 {0,0,0}，minimum 必须 > 0；
+// 2. 必须满足 0 < minimum <= preferred <= maximum <= 120。
 static inline CAFrameRateRange adjustFrameRateRange(CAFrameRateRange range) {
     os_unfair_lock_lock(&gHzLock);
     BOOL active = gHzActive;
     float target = gTargetHz;
-    float minBoost = gMinBoostHz;
     BOOL lockMin = gLockMin80;
     os_unfair_lock_unlock(&gHzLock);
 
     if (!active) return range;
 
-    // 保留低帧率视频/静态节能动画（如 24fps / 30fps），仅对 >= 55Hz（60Hz / 80Hz 滚动与交互）解除上限
-    float maxVal = range.maximum;
-    float prefVal = range.preferred;
-    if (maxVal >= 55.0f || prefVal >= 55.0f || (maxVal == 0.0f && prefVal == 0.0f)) {
-        CAFrameRateRange out = range;
-        if (target >= 60.0f) {
-            out.maximum = target;
-            out.preferred = target;
-            if (lockMin) {
-                out.minimum = (minBoost <= target) ? minBoost : target;
-            } else if (out.minimum > target) {
-                out.minimum = target;
-            }
-        }
-        return out;
+    // 保留低帧率视频/静态节能动画（如 24fps/30fps）；仅对高刷新率请求（>= 55Hz）和默认档位（{0,0,0}）进行解锁
+    BOOL isDefaultRange = (range.minimum == 0.0f && range.maximum == 0.0f && range.preferred == 0.0f);
+    BOOL isHighRateRequest = (range.maximum >= 55.0f || range.preferred >= 55.0f);
+    if (!isDefaultRange && !isHighRateRequest) {
+        return range;
     }
-    return range;
+
+    float maxF = (target >= 60.0f && target <= 120.0f) ? target : 120.0f;
+    float minF = 0.0f;
+
+    if (lockMin) {
+        minF = (maxF >= 80.0f) ? 80.0f : 60.0f;
+    } else if (range.minimum >= 1.0f && isfinite(range.minimum)) {
+        minF = (range.minimum <= maxF) ? range.minimum : maxF;
+    } else {
+        // 关键修复：绝对不能将 minimum 留为 0，否则 QuartzCore 必抛 NSInvalidArgumentException 进安全模式
+        minF = 10.0f;
+    }
+
+    if (minF < 1.0f) minF = 10.0f;
+    if (minF > maxF) minF = maxF;
+
+    CAFrameRateRange out = CAFrameRateRangeMake(minF, maxF, maxF);
+    return out;
 }
 
 // ================= Hook: CADisplayLink & CAAnimation =================
 
 static void (*orig_CADisplayLink_setRange)(id, SEL, CAFrameRateRange);
 static void hook_CADisplayLink_setRange(id self, SEL _cmd, CAFrameRateRange range) {
-    orig_CADisplayLink_setRange(self, _cmd, adjustFrameRateRange(range));
+    CAFrameRateRange adjusted = adjustFrameRateRange(range);
+    @try {
+        orig_CADisplayLink_setRange(self, _cmd, adjusted);
+    } @catch (NSException *e) {
+        orig_CADisplayLink_setRange(self, _cmd, range);
+    }
 }
 
 static void (*orig_CADisplayLink_setFPS)(id, SEL, NSInteger);
@@ -144,25 +158,39 @@ static void hook_CADisplayLink_setFPS(id self, SEL _cmd, NSInteger fps) {
 
 static void (*orig_CAAnimation_setRange)(id, SEL, CAFrameRateRange);
 static void hook_CAAnimation_setRange(id self, SEL _cmd, CAFrameRateRange range) {
-    orig_CAAnimation_setRange(self, _cmd, adjustFrameRateRange(range));
+    CAFrameRateRange adjusted = adjustFrameRateRange(range);
+    @try {
+        orig_CAAnimation_setRange(self, _cmd, adjusted);
+    } @catch (NSException *e) {
+        orig_CAAnimation_setRange(self, _cmd, range);
+    }
 }
 
-// ================= Hook: CADisplay / CAWindowServerDisplay (Accessibility 60Hz limit) =================
+// ================= Hook: CAWindowServerDisplay & CADisplay（独立原始指针，绝不共享） =================
 
-static BOOL (*orig_accessibilityFrameRateLimitEnabled)(id, SEL);
-static BOOL hook_accessibilityFrameRateLimitEnabled(id self, SEL _cmd) {
+static BOOL (*orig_wsDisplay_a11yLimit)(id, SEL);
+static BOOL hook_wsDisplay_a11yLimit(id self, SEL _cmd) {
     os_unfair_lock_lock(&gHzLock);
     BOOL active = gHzActive;
     float target = gTargetHz;
     os_unfair_lock_unlock(&gHzLock);
 
-    if (active && target > 60.0f) {
-        return NO;
-    }
-    return orig_accessibilityFrameRateLimitEnabled ? orig_accessibilityFrameRateLimitEnabled(self, _cmd) : NO;
+    if (active && target > 60.0f) return NO;
+    return orig_wsDisplay_a11yLimit ? orig_wsDisplay_a11yLimit(self, _cmd) : NO;
 }
 
-// ================= Hook: NSProcessInfo (LPM 保持高刷 + 屏蔽应用层发热降帧) =================
+static BOOL (*orig_caDisplay_a11yLimit)(id, SEL);
+static BOOL hook_caDisplay_a11yLimit(id self, SEL _cmd) {
+    os_unfair_lock_lock(&gHzLock);
+    BOOL active = gHzActive;
+    float target = gTargetHz;
+    os_unfair_lock_unlock(&gHzLock);
+
+    if (active && target > 60.0f) return NO;
+    return orig_caDisplay_a11yLimit ? orig_caDisplay_a11yLimit(self, _cmd) : NO;
+}
+
+// ================= Hook: NSProcessInfo (仅非系统桌面进程生效) =================
 
 static BOOL (*orig_isLowPowerModeEnabled)(id, SEL);
 static BOOL hook_isLowPowerModeEnabled(id self, SEL _cmd) {
@@ -171,9 +199,7 @@ static BOOL hook_isLowPowerModeEnabled(id self, SEL _cmd) {
     BOOL bypassLPM = gBypassLPM;
     os_unfair_lock_unlock(&gHzLock);
 
-    if (active && bypassLPM) {
-        return NO;
-    }
+    if (active && bypassLPM) return NO;
     return orig_isLowPowerModeEnabled(self, _cmd);
 }
 
@@ -184,13 +210,11 @@ static NSProcessInfoThermalState hook_thermalState(id self, SEL _cmd) {
     BOOL bypassThermal = gBypassThermalState;
     os_unfair_lock_unlock(&gHzLock);
 
-    if (active && bypassThermal) {
-        return NSProcessInfoThermalStateNominal;
-    }
+    if (active && bypassThermal) return NSProcessInfoThermalStateNominal;
     return orig_thermalState(self, _cmd);
 }
 
-// ================= Hook: replayd (录屏防降帧) =================
+// ================= Hook: replayd =================
 
 static id (*orig_AVWriter_init)(id, SEL, NSString *, NSDictionary *);
 static id hook_AVWriter_init(id self, SEL _cmd, NSString *mediaType, NSDictionary *outputSettings) {
@@ -228,8 +252,7 @@ static void safeHookInstance(Class cls, NSString *selName, IMP replacement, IMP 
         NSString *procName = [NSProcessInfo processInfo].processName ?: @"";
         NSString *bundleID = [NSBundle mainBundle].bundleIdentifier ?: @"";
 
-        // 绝不注入自身管理 App 或核心温控守护进程
-        if ([bundleID isEqualToString:@"com.custom.thermohz.app"] ||
+        if ([bundleID isEqualToString:@"com.apple.Preferences"] ||
             [procName isEqualToString:@"thermalmonitord"]) {
             return;
         }
@@ -241,7 +264,6 @@ static void safeHookInstance(Class cls, NSString *selName, IMP replacement, IMP 
         BOOL activeNow = gHzActive;
         os_unfair_lock_unlock(&gHzLock);
 
-        // 非守护进程若未命中白名单/全局开关，直接零开销退出，不挂任何 Hook
         if (!isDaemon && !activeNow) {
             return;
         }
@@ -264,13 +286,12 @@ static void safeHookInstance(Class cls, NSString *selName, IMP replacement, IMP 
 
             Class wsDisplayCls = NSClassFromString(@"CAWindowServerDisplay");
             safeHookInstance(wsDisplayCls, @"accessibilityFrameRateLimitEnabled",
-                             (IMP)hook_accessibilityFrameRateLimitEnabled, (IMP *)&orig_accessibilityFrameRateLimitEnabled);
+                             (IMP)hook_wsDisplay_a11yLimit, (IMP *)&orig_wsDisplay_a11yLimit);
 
             Class caDisplayCls = NSClassFromString(@"CADisplay");
             safeHookInstance(caDisplayCls, @"accessibilityFrameRateLimitEnabled",
-                             (IMP)hook_accessibilityFrameRateLimitEnabled, (IMP *)&orig_accessibilityFrameRateLimitEnabled);
+                             (IMP)hook_caDisplay_a11yLimit, (IMP *)&orig_caDisplay_a11yLimit);
 
-            // backboardd / SpringBoard 不篡改全局 LPM 状态，仅对应用层与动画层生效，防止系统电量图标/状态错乱
             if (![procName isEqualToString:@"backboardd"] && ![procName isEqualToString:@"SpringBoard"]) {
                 safeHookInstance([NSProcessInfo class], @"isLowPowerModeEnabled",
                                  (IMP)hook_isLowPowerModeEnabled, (IMP *)&orig_isLowPowerModeEnabled);

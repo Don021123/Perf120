@@ -56,12 +56,7 @@ static void applyThermalSimulationModeNow(void) {
     SEL simSel = NSSelectorFromString(@"putDeviceInThermalSimulationMode:");
     if (![product respondsToSelector:simSel]) return;
 
-    NSString *targetMode = nil;
-    if (!enabled || [mode isEqualToString:@"default"]) {
-        targetMode = @"nominal";
-    } else {
-        targetMode = mode;
-    }
+    NSString *targetMode = (!enabled || [mode isEqualToString:@"default"]) ? @"nominal" : mode;
 
     @try {
         ((void (*)(id, SEL, NSString *))objc_msgSend)(product, simSel, targetMode);
@@ -80,7 +75,6 @@ static void onThermalConfigChanged(CFNotificationCenterRef center,
     }
 }
 
-// 递归将 backlightComponentControl 中的亮度/功率上限数组统一锁定为第一档（最高值），防止发热暗屏
 static id patchBacklightObject(id obj, BOOL insideBacklight) {
     if ([obj isKindOfClass:[NSDictionary class]]) {
         NSDictionary *dict = (NSDictionary *)obj;
@@ -89,8 +83,7 @@ static id patchBacklightObject(id obj, BOOL insideBacklight) {
             id val = dict[key];
             BOOL isBL = insideBacklight;
             if ([key isKindOfClass:[NSString class]]) {
-                NSString *k = (NSString *)key;
-                if ([k rangeOfString:@"backlight" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+                if ([(NSString *)key rangeOfString:@"backlight" options:NSCaseInsensitiveSearch].location != NSNotFound) {
                     isBL = YES;
                 }
             }
@@ -117,8 +110,6 @@ static id patchBacklightObject(id obj, BOOL insideBacklight) {
     return obj;
 }
 
-// ================= Hook: NSDictionary (ThermalMonitor 背光表补丁) =================
-
 static id (*orig_dictWithContentsOfFile)(id, SEL, NSString *);
 static id hook_dictWithContentsOfFile(id self, SEL _cmd, NSString *path) {
     id res = orig_dictWithContentsOfFile(self, _cmd, path);
@@ -140,8 +131,6 @@ static id hook_dictWithContentsOfFile(id self, SEL _cmd, NSString *path) {
     }
     return res;
 }
-
-// ================= Hook: CommonProduct =================
 
 static id (*orig_initProduct)(id, SEL, id);
 static id hook_initProduct(id self, SEL _cmd, id arg) {
@@ -174,7 +163,6 @@ static void hook_tryTakeAction(id self, SEL _cmd) {
     NSString *mode = gThermalMode;
     os_unfair_lock_unlock(&gLock);
 
-    // 仅在“解除温控 + 满血常温”下屏蔽主动降频；切到 light/moderate/heavy 时放行以便模拟降频策略生效
     if (enabled && bypass && [mode isEqualToString:@"nominal"]) {
         return;
     }
@@ -208,8 +196,6 @@ static void hook_updatePowerzoneTelemetry(id self, SEL _cmd) {
     }
     if (orig_updatePowerzoneTelemetry) orig_updatePowerzoneTelemetry(self, _cmd);
 }
-
-// ================= Hook: HidSensors (屏蔽真实温度事件覆盖自定义档位) =================
 
 static void (*orig_handleTemperatureEvent)(id, SEL, id);
 static void hook_handleTemperatureEvent(id self, SEL _cmd, id event) {
