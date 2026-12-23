@@ -1,0 +1,42 @@
+name: Build ThermoHz (RootHide)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Install build dependencies
+        run: |
+          brew install dpkg ldid
+
+      - name: Setup RootHide Theos
+        run: |
+          git clone --recursive https://github.com/roothide/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          echo "PATH=$HOME/theos/bin:$PATH" >> "$GITHUB_ENV"
+
+      - name: Ensure maintainer script permissions
+        run: |
+          chmod 755 layout/DEBIAN/postinst layout/DEBIAN/prerm layout/DEBIAN/postrm
+
+      - name: Build RootHide .deb package
+        run: |
+          make clean package FINALPACKAGE=1
+
+      - name: List generated packages
+        run: |
+          ls -la packages/
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ThermoHz-RootHide-deb
+          path: packages/*.deb
+          if-no-files-found: error
