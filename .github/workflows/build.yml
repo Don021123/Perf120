@@ -1,0 +1,70 @@
+name: Build Perf120 (RootHide)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: |
+          brew install ldid dpkg make
+
+      - name: Setup RootHide Theos & iOS SDK
+        run: |
+          THEOS_DIR="\${{ runner.temp }}/theos"
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "THEOS=${THEOS_DIR}" >> "$GITHUB_ENV"
+          rm -rf "\${THEOS_DIR}"
+          git clone --depth=1 --recurse-submodules https://github.com/roothide/theos.git "\${THEOS_DIR}"
+          test -f "\${THEOS_DIR}/makefiles/common.mk"
+          mkdir -p "\${THEOS_DIR}/sdks"
+          if curl -fsSL https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz -o /tmp/iPhoneOS16.5.sdk.tar.xz; then
+            tar -xJf /tmp/iPhoneOS16.5.sdk.tar.xz -C "\${THEOS_DIR}/sdks"
+            rm -f /tmp/iPhoneOS16.5.sdk.tar.xz
+          else
+            git clone --depth=1 https://github.com/theos/sdks.git /tmp/theos-sdks
+            cp -R /tmp/theos-sdks/iPhoneOS16.5.sdk "${THEOS_DIR}/sdks/" 2>/dev/null \vert{}\vert{} cp -R /tmp/theos-sdks/iPhoneOS*.sdk "${THEOS_DIR}/sdks/"
+            rm -rf /tmp/theos-sdks
+          fi
+
+      - name: Fix DEBIAN script permissions
+        run: |
+          chmod 755 layout/DEBIAN/postinst layout/DEBIAN/postrm
+
+      - name: Build RootHide .deb package
+        run: |
+          set -o pipefail
+          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide 2>&1 | tee build.log
+
+      - name: Show error log in Summary
+        if: failure()
+        run: |
+          {
+            echo "### Build Log (last 100 lines)"
+            echo '```text'
+            tail -n 100 build.log 2>/dev/null || echo "No build.log generated"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload .deb or log artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Perf120-roothide-output
+          path: |
+            packages/*.deb
+            build.log
