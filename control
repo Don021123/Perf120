@@ -1,6 +1,6 @@
 Package: com.custom.perf120
 Name: Perf120
-Version: 1.0.0
+Version: 1.0.1
 Architecture: iphoneos-arm64e
 Description: Unified thermal control, CPU frequency tiers, 120Hz unlock, and high-FPS recording for RootHide.
 Maintainer: Custom
