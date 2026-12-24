@@ -25,16 +25,19 @@ jobs:
 
       - name: Setup RootHide Theos & iOS SDK
         run: |
+          THEOS_DIR="\${{ runner.temp }}/theos"
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
-          echo "THEOS=${{ github.workspace }}/theos" >> "$GITHUB_ENV"
-          git clone --depth=1 --recurse-submodules https://github.com/roothide/theos.git "\${{ github.workspace }}/theos"
-          mkdir -p "\${{ github.workspace }}/theos/sdks"
+          echo "THEOS=${THEOS_DIR}" >> "$GITHUB_ENV"
+          rm -rf "\${THEOS_DIR}"
+          git clone --depth=1 --recurse-submodules https://github.com/roothide/theos.git "\${THEOS_DIR}"
+          test -f "\${THEOS_DIR}/makefiles/common.mk"
+          mkdir -p "\${THEOS_DIR}/sdks"
           if curl -fsSL https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz -o /tmp/iPhoneOS16.5.sdk.tar.xz; then
-            tar -xJf /tmp/iPhoneOS16.5.sdk.tar.xz -C "\${{ github.workspace }}/theos/sdks"
+            tar -xJf /tmp/iPhoneOS16.5.sdk.tar.xz -C "\${THEOS_DIR}/sdks"
             rm -f /tmp/iPhoneOS16.5.sdk.tar.xz
           else
             git clone --depth=1 https://github.com/theos/sdks.git /tmp/theos-sdks
-            cp -R /tmp/theos-sdks/iPhoneOS16.5.sdk "${{ github.workspace }}/theos/sdks/" 2>/dev/null \vert{}\vert{} cp -R /tmp/theos-sdks/iPhoneOS*.sdk "${{ github.workspace }}/theos/sdks/"
+            cp -R /tmp/theos-sdks/iPhoneOS16.5.sdk "${THEOS_DIR}/sdks/" 2>/dev/null \vert{}\vert{} cp -R /tmp/theos-sdks/iPhoneOS*.sdk "${THEOS_DIR}/sdks/"
             rm -rf /tmp/theos-sdks
           fi
 
