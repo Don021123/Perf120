@@ -49,7 +49,11 @@ jobs:
       - name: Build RootHide .deb package
         run: |
           set -o pipefail
-          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide 2>&1 | tee build.log
+          SDK_DIR=$(ls -d /tmp/theos/sdks/iPhoneOS*.sdk | sort -V | tail -n 1)
+          SDK_VER=$(basename "$SDK_DIR" | sed 's/iPhoneOS//;s/\.sdk//')
+          echo "Using patched SDK: $SDK_DIR (version: $SDK_VER)"
+          ls -la "$SDK_DIR/System/Library/PrivateFrameworks/Preferences.framework"
+          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide TARGET="iphone:clang:${SDK_VER}:15.0" 2>&1 | tee build.log
 
       - name: Show error log in Summary
         if: failure()
