@@ -177,5 +177,4 @@ typedef void (*CARenderServerSetDebugValueFn)(mach_port_t port, int key, int val
         [self runBin:"/usr/bin/killall" args:argv];
     }
 }
-
 @end
