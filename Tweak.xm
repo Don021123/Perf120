@@ -5,9 +5,9 @@
 #import <substrate.h>
 #import <roothide.h>
 #import <notify.h>
-#import <dlfcn.h>
 #import <objc/runtime.h>
 #import <string.h>
+#import <math.h>
 #import "SharedConfig.h"
 
 #ifdef __cplusplus
@@ -88,7 +88,6 @@ static void P120ApplyThermalMode(void) {
     if (obj && [obj respondsToSelector:@selector(putDeviceInThermalSimulationMode:)]) {
         gCurrentProduct = obj;
         P120ApplyThermalMode();
-        // 请求 SpringBoard 推送最新持久化状态（防止 thermalmonitord 先于桌面启动）
         notify_post(kP120NotifySyncReq);
     }
     return obj;
@@ -113,21 +112,24 @@ static void P120ApplyThermalMode(void) {
 
 static inline CAFrameRateRange P120UpgradeRange(CAFrameRateRange range) {
     if (!gHZ.hzEnabled) return range;
+    if (!isfinite(range.minimum) || !isfinite(range.maximum) || !isfinite(range.preferred)) {
+        return range;
+    }
+    // 保留低帧率定时器（例如 1~30Hz 熄屏/视频），升级默认或 60Hz+ 刷新率
     if (range.maximum == 0.0f || range.maximum >= 55.0f) {
         float minVal = (float)gHZ.minFPS;
         float maxVal = (float)gHZ.maxFPS;
+        if (minVal < 10.0f) minVal = 10.0f;
+        if (maxVal < 60.0f) maxVal = 60.0f;
+        if (maxVal > 120.0f) maxVal = 120.0f;
         if (minVal > maxVal) minVal = maxVal;
-        range.maximum   = MAX(range.maximum, maxVal);
-        range.minimum   = MIN(MAX(range.minimum, minVal), range.maximum);
-        range.preferred = MIN(MAX(maxVal, range.minimum), range.maximum);
+
+        float outMax  = (range.maximum > maxVal && range.maximum <= 120.0f) ? range.maximum : maxVal;
+        float outMin  = MIN(MAX(range.minimum, minVal), outMax);
+        float outPref = MIN(MAX(outMax, outMin), outMax);
+        return CAFrameRateRangeMake(outMin, outMax, outPref);
     }
     return range;
-}
-
-static CAFrameRateRange (*orig_CAFrameRateRangeMake)(float minimum, float maximum, float preferred);
-static CAFrameRateRange hook_CAFrameRateRangeMake(float minimum, float maximum, float preferred) {
-    CAFrameRateRange r = orig_CAFrameRateRangeMake(minimum, maximum, preferred);
-    return P120UpgradeRange(r);
 }
 
 %group FrameRateUnlock
@@ -135,7 +137,11 @@ static CAFrameRateRange hook_CAFrameRateRangeMake(float minimum, float maximum, 
 %hook CADisplayLink
 
 - (void)setPreferredFrameRateRange:(CAFrameRateRange)preferredFrameRateRange {
-    %orig(P120UpgradeRange(preferredFrameRateRange));
+    @try {
+        %orig(P120UpgradeRange(preferredFrameRateRange));
+    } @catch (NSException *e) {
+        %orig(preferredFrameRateRange);
+    }
 }
 
 - (void)setPreferredFramesPerSecond:(NSInteger)preferredFramesPerSecond {
@@ -151,7 +157,11 @@ static CAFrameRateRange hook_CAFrameRateRangeMake(float minimum, float maximum, 
 %hook CAAnimation
 
 - (void)setPreferredFrameRateRange:(CAFrameRateRange)preferredFrameRateRange {
-    %orig(P120UpgradeRange(preferredFrameRateRange));
+    @try {
+        %orig(P120UpgradeRange(preferredFrameRateRange));
+    } @catch (NSException *e) {
+        %orig(preferredFrameRateRange);
+    }
 }
 
 %end
@@ -246,13 +256,12 @@ static void P120HookBackboarddExtras(void) {
 
 #pragma mark - Constructor
 
-#pragma mark - Constructor
-
 %ctor {
     @autoreleasepool {
-        char *argv0 = **_NSGetArgv();
-        const char *procName = argv0 ? strrchr(argv0, '/') : NULL;
-        procName = procName ? (procName + 1) : (argv0 ? argv0 : "");
+        char ***argvp = _NSGetArgv();
+        const char *argv0 = (argvp && *argvp && **argvp) ? **argvp : "";
+        const char *procName = strrchr(argv0, '/');
+        procName = procName ? (procName + 1) : argv0;
         NSString *bundleID = [NSBundle mainBundle].bundleIdentifier ?: @"";
 
         notify_register_check(kP120NotifyCPU, &gCPUToken);
@@ -317,10 +326,6 @@ static void P120HookBackboarddExtras(void) {
             }
         }
 
-        void *sym = dlsym(RTLD_DEFAULT, "CAFrameRateRangeMake");
-        if (sym) {
-            MSHookFunction(sym, (void *)hook_CAFrameRateRangeMake, (void **)&orig_CAFrameRateRangeMake);
-        }
         %init(FrameRateUnlock);
     }
 }
